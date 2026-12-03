@@ -3,6 +3,8 @@ FROM node:18-alpine AS builder
 
 WORKDIR /app
 
+RUN apk add --no-cache python3 make g++ git
+
 COPY identeefi-frontend-react/package*.json ./
 RUN npm ci --legacy-peer-deps || npm install --legacy-peer-deps
 
