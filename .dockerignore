@@ -1,0 +1,11 @@
+# Ignore host dependencies, build artifacts, and local secrets during Docker context transfer
+**/.git
+**/node_modules
+**/build
+**/dist
+**/cache
+**/artifacts
+report/
+*.log
+.DS_Store
+Thumbs.db
