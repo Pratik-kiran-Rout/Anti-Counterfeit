@@ -18,29 +18,14 @@ const ScannerPage = () => {
       };
 
     useEffect(() => {
-        console.log("auth: ", auth);
-        console.log("qrdata 2: ", qrData);
-
+        if (!qrData) return;
         const arr = qrData.split(",");
-        const contractAddress = arr[0];
-
-        if(contractAddress){
-            if (contractAddress == CONTRACT_ADDRESS) {
-                if (auth.role === "supplier" || auth.role === "retailer") {
-                    navRole();
-                } else {
-                    navUser();
-                }
-            } 
-            
-            else {
-                navFakeProduct();
-            }
-
+        if (arr[0] !== CONTRACT_ADDRESS || arr.length < 3) {
+            navigate('/fake-product');
+            return;
         }
-
-
-    }, [qrData]);
+        navigate('/passport', { state: { qrData } });
+    }, [qrData, navigate]);
 
     const navRole = () => {
         navigate('/update-product', { state: { qrData }});

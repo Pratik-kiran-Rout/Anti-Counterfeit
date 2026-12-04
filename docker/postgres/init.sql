@@ -28,9 +28,83 @@ CREATE TABLE IF NOT EXISTS public.profile
 
 CREATE TABLE IF NOT EXISTS public.product
 (
-    name         varchar(50),
-    serialnumber varchar(50) DEFAULT nextval('public.product_productid_seq'::regclass) NOT NULL PRIMARY KEY,
-    brand        varchar(50)
+    name            varchar(50),
+    serialnumber    varchar(50) DEFAULT nextval('public.product_productid_seq'::regclass) NOT NULL PRIMARY KEY,
+    brand           varchar(50),
+    description     text,
+    image           text,
+    manufacturer    text,
+    location        text,
+    manufactured_at bigint,
+    expiry_at       bigint,
+    reg_tx_hash     varchar(66),
+    created_by      text
+);
+
+ALTER TABLE public.product ADD COLUMN IF NOT EXISTS description TEXT;
+ALTER TABLE public.product ADD COLUMN IF NOT EXISTS image TEXT;
+ALTER TABLE public.product ADD COLUMN IF NOT EXISTS manufacturer TEXT;
+ALTER TABLE public.product ADD COLUMN IF NOT EXISTS location TEXT;
+ALTER TABLE public.product ADD COLUMN IF NOT EXISTS manufactured_at BIGINT;
+ALTER TABLE public.product ADD COLUMN IF NOT EXISTS expiry_at BIGINT;
+ALTER TABLE public.product ADD COLUMN IF NOT EXISTS reg_tx_hash VARCHAR(66);
+ALTER TABLE public.product ADD COLUMN IF NOT EXISTS created_by TEXT;
+
+CREATE TABLE IF NOT EXISTS public.credit_ledger
+(
+    id         SERIAL PRIMARY KEY,
+    wallet     VARCHAR(42)    NOT NULL,
+    type       VARCHAR(10)    NOT NULL CHECK (type IN ('BUY', 'SPEND', 'REFUND')),
+    amount     NUMERIC(18, 6) NOT NULL CHECK (amount > 0),
+    note       TEXT,
+    nonce      VARCHAR(32)    NOT NULL UNIQUE,
+    prev_hash  CHAR(64)       NOT NULL,
+    entry_hash CHAR(64)       NOT NULL UNIQUE,
+    ts         TEXT           NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ledger_wallet ON public.credit_ledger (wallet);
+
+CREATE TABLE IF NOT EXISTS public.product_qr
+(
+    serialnumber  TEXT PRIMARY KEY,
+    token_hash    CHAR(64) NOT NULL,
+    scan_count    INT      NOT NULL DEFAULT 0,
+    first_scan_at TIMESTAMPTZ,
+    last_scan_at  TIMESTAMPTZ,
+    spend_receipt CHAR(64),
+    created_at    TIMESTAMPTZ       DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.receipt_use
+(
+    receipt      CHAR(64) PRIMARY KEY,
+    serialnumber TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public.custody_events
+(
+    id             SERIAL PRIMARY KEY,
+    serialnumber   TEXT   NOT NULL,
+    step           INT    NOT NULL,
+    actor          TEXT   NOT NULL,
+    role           TEXT   NOT NULL,
+    location       TEXT,
+    event_ts       BIGINT NOT NULL,
+    condition_text TEXT DEFAULT 'Good',
+    note           TEXT,
+    tx_hash        VARCHAR(66),
+    UNIQUE (serialnumber, step)
+);
+
+CREATE TABLE IF NOT EXISTS public.orders
+(
+    id           SERIAL PRIMARY KEY,
+    serialnumber TEXT        NOT NULL UNIQUE,
+    retailer     TEXT,
+    buyer_wallet VARCHAR(42),
+    price        NUMERIC(18, 2),
+    sold_at      BIGINT      NOT NULL,
+    receipt_hash CHAR(64)    NOT NULL
 );
 
 -- Seed default accounts with bcrypt (cost 10) hashes:

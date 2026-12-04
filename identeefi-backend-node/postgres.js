@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
@@ -25,6 +26,10 @@ const client = new Pool({
     password: process.env.PG_PASSWORD || "postgres",
     database: process.env.PG_DATABASE || "postgres"
 });
+
+const creditsQrRouter = require('./credits_qr')(client);
+app.use('/', creditsQrRouter);
+app.use('/api', creditsQrRouter);
 
 client.query('SELECT 1').then(() => {
     console.log("Connected to PostgreSQL database successfully");

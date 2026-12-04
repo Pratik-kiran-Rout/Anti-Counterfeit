@@ -17,6 +17,8 @@ import Product from './components/pages/Product';
 import AuthenticProduct from './components/pages/AuthenticProduct';
 import FakeProduct from './components/pages/FakeProduct';
 import UpdateProductDetails from './components/pages/UpdateProductDetails';
+import ProductPassport from './components/pages/ProductPassport';
+import AdminLedger from './components/pages/AdminLedger';
 import WalletButtons from './components/WalletButtons/index';
 import WalletTest from "./components/pages/WalletConnect";
 import  NetworkCheck  from './components/pages/NetworkCheck';
@@ -36,6 +38,7 @@ function App() {
         <Route exact path='/product' element={< Product />}></Route>
         <Route exact path='/authentic-product' element={< AuthenticProduct />}></Route>
         <Route exact path='/fake-product' element={< FakeProduct />}></Route>
+        <Route exact path='/passport' element={< ProductPassport />}></Route>
         {/* test */}
         <Route exact path='/walletbuttons' element={< WalletButtons />}></Route>{/**useAccount path */}
         <Route exact path='/wallettest' element={< WalletTest/>}></Route>
@@ -45,14 +48,13 @@ function App() {
         <Route element={<RequireAuth allowedRoles={["admin"]} />}>
           <Route exact path='/admin' element={< Admin />}></Route>
           <Route exact path='/add-account' element={< AddAccount />}></Route>
-          <Route exact path='/manage-account' element={< ManageAccount />}></Route> 
+          <Route exact path='/manage-account' element={< ManageAccount />}></Route>
+          <Route exact path='/admin-ledger' element={< AdminLedger />}></Route>
 
         </Route>
 
         <Route element={<RequireAuth allowedRoles={["manufacturer", "supplier", "retailer"]} />}>
           <Route exact path='/profile' element={< Profile />}></Route>
-          <Route exact path='/update-product' element={< UpdateProduct />}></Route>
-          <Route exact path='/update-product-details' element={< UpdateProductDetails />}></Route>
         </Route>
 
         <Route element={<RequireAuth allowedRoles={["supplier", "retailer"]} />}>

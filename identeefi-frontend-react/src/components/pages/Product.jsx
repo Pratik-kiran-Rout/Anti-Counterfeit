@@ -126,13 +126,8 @@ const Product = () => {
                     console.log("here")
 
                     const product = await productContract.getProduct(data[1].toString());
-                    
-
-                    // setProductData(product.toString())
-                    // setToUpdate(true);
-
                     console.log("Retrieved product...", product);
-                    setData(product.toString())
+                    setData(product);
 
                 } else {
                     console.log("Ethereum object doesn't exist!");
@@ -145,36 +140,25 @@ const Product = () => {
 
     
 
-    const setData = (d) => {
-        console.log("product data: ", d);
+    const setData = (product) => {
+        setName(product[1]);
+        setBrand(product[2]);
+        setDescription(String(product[3] || "").replace(/;/g, ","));
+        getImage(product[4]);
 
-        const arr = d.split(",");
-        console.log("arr", arr)
-
-        setName(arr[1]);
-        setBrand(arr[2]);
-        setDescription(arr[3].replace(/;/g, ","));
-        // setImage(arr[4]);
-        getImage(arr[4]);
-
-        const hist = [];
-        let start = 5;
-
-        for (let i = 5; i < arr.length; i += 5) {
-            const actor = arr[start + 1];
-            const location = arr[start + 2].replace(/;/g, ",");
-            const timestamp = arr[start + 3];
-            const isSold = arr[start + 4] === "true" ? setIsSold(true) : false;
-
-            hist.push({
-                actor, location, timestamp, isSold
-            });
-
-            start += 5;
-        }
-        console.log("hist", hist)
+        let soldFlag = false;
+        const hist = (product[5] || []).map((item) => {
+            const sold = Boolean(item.isSold ?? item[5]);
+            if (sold) soldFlag = true;
+            return {
+                actor: item.actor ?? item[1],
+                location: String(item.location ?? item[2] ?? "").replace(/;/g, ","),
+                timestamp: (item.initialize_timestamp ?? item[3] ?? 0).toString(),
+                isSold: sold,
+            };
+        });
+        setIsSold(soldFlag);
         setHistory(hist);
-
     }
 
     const handleBack = () => {

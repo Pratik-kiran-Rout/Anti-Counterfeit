@@ -1,18 +1,17 @@
-import { Box, Paper, Typography, Autocomplete } from '@mui/material';
+import { Box, Paper, Typography, Autocomplete, MenuItem, Checkbox, FormControlLabel } from '@mui/material';
 import heroBg from "../../img/herobg.png";
 import { TextField, Button } from '@mui/material';
 import { useEffect, useState } from 'react';
 import useAuth from '../../hooks/useAuth';
 import { ethers } from "ethers";
-import axios from 'axios';
-import { API_BASE_URL, CONTRACT_ADDRESS } from '../../api/axios';
+import api, { CONTRACT_ADDRESS } from '../../api/axios';
 import Geocode from "react-geocode";
 import dayjs from 'dayjs';
 import { useLocation, useNavigate } from 'react-router-dom';
 import abi from '../../utils/Identeefi.json';
-// import abi from '../../utils/CounterField.json';
 
-const options = ["true", "false"]
+const ONCHAIN = process.env.REACT_APP_ONCHAIN !== 'false';
+const options = ["true", "false"];
 
 const getEthereumObject = () => window.ethereum;
 
@@ -59,6 +58,10 @@ const UpdateProductDetails = () => {
     const [currLocation, setCurrLocation] = useState("");
     const [serialNumber, setSerialNumber] = useState("");
     const [isSold, setIsSold] = useState(false);
+    const [condition, setCondition] = useState("Good");
+    const [note, setNote] = useState("");
+    const [buyerWallet, setBuyerWallet] = useState("");
+    const [price, setPrice] = useState("");
     const [loading, setLoading] = useState("");
 
 
@@ -71,18 +74,19 @@ const UpdateProductDetails = () => {
 
 
     useEffect(() => {
-        console.log("qrdata", qrData)
+        if (!qrData) {
+            navigate('/scanner');
+            return;
+        }
         const data = qrData.split(",");
-        // const contractAddress = data[0];
-        setSerialNumber(data[1]);
-        console.log("serialNumber", serialNumber)
+        setSerialNumber(data[1] || "");
 
         findMetaMaskAccount().then((account) => {
             if (account !== null) {
                 setCurrentAccount(account);
             }
         });
-    });
+    }, [qrData, navigate]);
 
     useEffect(() => {
         console.log("useEffect 3")
@@ -136,47 +140,66 @@ const UpdateProductDetails = () => {
 
        
 
-    const getUsername = async (e) => {
-        const res = await axios.get(`${API_BASE_URL}/profile/${auth.user}`)
-            .then(res => {
-                console.log(JSON.stringify(res?.data[0]));
-                setCurrName(res?.data[0].name);
-
-            })
+    const getUsername = async () => {
+        try {
+            const res = await api.get(`/profile/${auth.user}`);
+            setCurrName(res?.data?.[0]?.name || auth.user || auth.role);
+        } catch (err) {
+            setCurrName(auth.user || auth.role);
+        }
     }
 
     const updateProduct = async (e) => {
         e.preventDefault();
+        if (!qrData) return;
+
+        const [, serial, token] = qrData.split(",");
+        const ts = Number(currDate || dayjs().unix());
+        let txHash = null;
+
+        if (ONCHAIN) {
+            try {
+                const { ethereum } = window;
+                if (ethereum) {
+                    const provider = new ethers.providers.Web3Provider(ethereum);
+                    const signer = provider.getSigner();
+                    const productContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+                    const registerTxn = await productContract.addProductHistory(
+                        serialNumber || serial,
+                        currName || auth.user || auth.role,
+                        currLocation || "",
+                        ts.toString(),
+                        0,
+                        isSold
+                    );
+                    setLoading("Mining (Add Product History) ...");
+                    const receipt = await registerTxn.wait();
+                    txHash = receipt.transactionHash;
+                }
+            } catch (error) {
+                console.warn("on-chain custody update failed, saving DB custody mirror", error);
+            }
+        }
 
         try {
-            const { ethereum } = window;
-
-            if (ethereum) {
-                const provider = new ethers.providers.Web3Provider(ethereum);
-                const signer = provider.getSigner();
-                const productContract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
-
-                console.log("here")
-
-                // write transactions
-                const registerTxn = await productContract.addProductHistory(serialNumber, currName, currLocation, currDate.toString(), isSold);
-                console.log("Mining (Adding Product History) ...", registerTxn.hash);
-                setLoading("Mining (Add Product History) ...", registerTxn.hash);
-
-                await registerTxn.wait();
-                console.log("Mined (Add Product History) --", registerTxn.hash);
-                setLoading("Mined (Add Product History) --", registerTxn.hash);
-
-                const product = await productContract.getProduct(serialNumber);
-
-                console.log("Retrieved product...", product);
-                setLoading("Done! Product details updated successfully!");
-
-            } else {
-                console.log("Ethereum object doesn't exist!");
-            }
+            await api.post('/custody', {
+                serial,
+                token,
+                actor: currName || auth.user || auth.role,
+                role: auth.role,
+                location: currLocation || "",
+                timestamp: ts,
+                txHash,
+                condition: condition || "Good",
+                note: note || null,
+                isSold,
+                buyerWallet: buyerWallet || null,
+                price: price || null,
+            });
+            setLoading("Done! Product custody updated successfully!");
+            navigate('/passport', { state: { qrData } });
         } catch (error) {
-            console.log(error);
+            setLoading(error.response?.data?.error || error.message);
         }
     }
 
@@ -259,28 +282,54 @@ const UpdateProductDetails = () => {
                         onChange={setIsSold}
                     /> */}
 
-{auth.role === 'supplier'? null:
-<Autocomplete
-                    disablePortal
-                    id="combo-box-demo"
-                    options={options}
+                    <TextField
+                        fullWidth
+                        select
+                        margin="normal"
+                        label="Condition"
+                        value={condition}
+                        onChange={(e) => setCondition(e.target.value)}
+                    >
+                        <MenuItem value="Good">Good</MenuItem>
+                        <MenuItem value="Damaged">Damaged</MenuItem>
+                        <MenuItem value="Delayed">Delayed</MenuItem>
+                    </TextField>
+
+                    <TextField
+                        fullWidth
+                        margin="normal"
+                        label="Custody Note (optional)"
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                    />
+
+{auth.role === 'retailer' && (
+    <>
+        <FormControlLabel
+            control={<Checkbox checked={isSold} onChange={(e) => setIsSold(e.target.checked)} />}
+            label="Mark as Sold"
+        />
+        {isSold && (
+            <>
+                <TextField
                     fullWidth
-                    value={isSold ? 'true' : 'false'} 
-                    onChange={(event, newValue) => {
-                        setIsSold(newValue === 'true'); // Convert string back to boolean when updating state
-                    }}
-                    renderInput={(params) =>
-                        <TextField {...params}
-                            fullWidth
-                            id="outlined-basic"
-                            margin="normal"
-                            label="Is Sold?"
-                            variant="outlined"
-                        />
-                        
-                    }
+                    margin="normal"
+                    label="Buyer Wallet (optional 0x...)"
+                    value={buyerWallet}
+                    onChange={(e) => setBuyerWallet(e.target.value)}
                 />
-}
+                <TextField
+                    fullWidth
+                    margin="normal"
+                    label="Sale Price (optional)"
+                    type="number"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                />
+            </>
+        )}
+    </>
+)}
 
                     <TextField
                         fullWidth

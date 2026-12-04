@@ -4,21 +4,25 @@ import { TextField, Button, Link } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { ethers } from "ethers";
 import axios from 'axios';
-import { API_BASE_URL, CONTRACT_ADDRESS } from '../../api/axios';
+import api, { API_BASE_URL, CONTRACT_ADDRESS } from '../../api/axios';
 import abi from '../../utils/Identeefi.json';
 import QRCode from 'qrcode.react';
 import dayjs from 'dayjs';
 import useAuth from '../../hooks/useAuth';
+import useCredits from '../../hooks/useCredits';
 import { useNavigate } from 'react-router-dom';
 import Geocode from "react-geocode";
 import { color } from '@mui/system';
 import WalletConnect from './WalletConnect';
+
+const QR_COST = Number(process.env.REACT_APP_QR_COST || 5);
+const ONCHAIN = process.env.REACT_APP_ONCHAIN !== 'false';
 // import {pinataSDK} from '@pinata/sdk';
 
 // import pinataSDK  from "@pinata/sdk";
 
 const getEthereumObject = () => window.ethereum;
-const explorerBaseUrl = 'https://explorer-vanguard.vanarchain.com/tx/';
+const explorerBaseUrl = (process.env.REACT_APP_EXPLORER_TX_URL || "").trim();
 /*
  * This function returns the first linked account found.
  * If there is no account linked, it will return null.
@@ -62,12 +66,14 @@ const AddProduct = () => {
     const [brand, setBrand] = useState("");
     const [description, setDescription] = useState("");
     //expiry
-    const [timeInDays, setTimeInDays] = useState("");
+    const [timeInDays, setTimeInDays] = useState("365");
     const [image, setImage] = useState({
         file: [],
         filepreview: null
     });
     const [qrData, setQrData] = useState('');
+    const [qrPng, setQrPng] = useState('');
+    const [chainNote, setChainNote] = useState('');
     const [manuDate, setManuDate] = useState('');
     const [manuLatitude, setManuLatitude] = useState("");
     const [manuLongtitude, setManuLongtitude] = useState("");
@@ -78,6 +84,7 @@ const AddProduct = () => {
     const [fileImg, setFileImg] = useState(null);
 
     const [metadataUrl, setMetadataUrl] = useState('');
+    const { balance, busy, buy, spend, refund } = useCredits(currentAccount);
 
 
     const contractABI = abi.abi;
@@ -93,6 +100,19 @@ const AddProduct = () => {
         });
         getUsername();
         getCurrentTimeLocation();
+
+        const eth = getEthereumObject();
+        const onAccountsChanged = (accounts) => {
+            setCurrentAccount(accounts && accounts.length ? accounts[0] : "");
+        };
+        if (eth?.on) {
+            eth.on("accountsChanged", onAccountsChanged);
+        }
+        return () => {
+            if (eth?.removeListener) {
+                eth.removeListener("accountsChanged", onAccountsChanged);
+            }
+        };
     }, []);
 
     useEffect(() => {
@@ -161,29 +181,33 @@ const AddProduct = () => {
         })
     }
 
-    const getUsername = async (e) => {
-        const res = await axios.get(`${API_BASE_URL}/profile/${auth.user}`)
-            .then(res => {
-                console.log(JSON.stringify(res?.data[0]));
-                setManuName(res?.data[0].name);
-
-            })
+    const getUsername = async () => {
+        try {
+            const res = await api.get(`/profile/${auth.user}`);
+            setManuName(res?.data?.[0]?.name || auth.user || "Manufacturer");
+        } catch (err) {
+            setManuName(auth.user || "Manufacturer");
+        }
     }
 
+    const connectMetaMask = async () => {
+        const ethereum = getEthereumObject();
+        if (!ethereum) {
+            alert("Make sure you have Metamask!");
+            return;
+        }
+        const accounts = await ethereum.request({ method: "eth_requestAccounts" });
+        if (accounts.length > 0) setCurrentAccount(accounts[0]);
+    };
 
-    const uploadImage = async (image) => {
+    const uploadImage = async (img) => {
+        if (!img?.file || !(img.file instanceof File)) return null;
         const data = new FormData();
-        data.append("image", image.file);
-
-        axios.post(`${API_BASE_URL}/upload/product`, data, {
+        data.append("image", img.file);
+        await api.post('/upload/product', data, {
             headers: { "Content-Type": "multipart/form-data" }
-        }).then(res => {
-            console.log(res);
-
-            if (res.data.success === 1) {
-                console.log("image uploaded");
-            }
-        })
+        });
+        return img.file.name;
     }
 
 
@@ -327,51 +351,88 @@ const AddProduct = () => {
     }
 
     const checkUnique = async () => {
-        const res = await axios.get(`${API_BASE_URL}/product/serialNumber`);
-
-        const existingSerialNumbers = res.data.map((product) => product.serialnumber);
-        // existingSerialNumbers.push(serialNumber);
-
-        // checking for duplicated serial number
-        const duplicates = existingSerialNumbers.filter((item) => item === serialNumber)
-        console.log("duplicates: ", duplicates, duplicates.length)
-        // const isDuplicate = duplicates.length >= 1;
-        if (duplicates.length != 0) {
-            setIsUnique(false)
-        } else {
-            existingSerialNumbers.push(serialNumber);
-            setIsUnique(true);
-        }       // setIsUnique(!isDuplicate);   
-        console.log(existingSerialNumbers)
-        console.log("isUnique: ", isUnique)
-    }
-
-
+        const res = await api.get('/product/serialNumber');
+        const unique = !res.data.some((p) => p.serialnumber === serialNumber.trim());
+        setIsUnique(unique);
+        return unique;
+    };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-
-        console.log("..............................");
-        console.log("name: ", name);
-        console.log("brand: ", brand);
-        console.log("description: ", description);
-        console.log("image: ", image.file.name);
-        console.log("serialNumber: ", serialNumber);
-        console.log("manufacture date: ", manuDate);
-        console.log("manufactured at: ", manuLocation);
-        console.log("manufactured by: ", manuName);
-
-        await checkUnique();
-        console.log("add product isUnique", isUnique)
-        if (isUnique) {
-            uploadImage(image);
-            addProductDB(e); // add product to database
-            setLoading("Please pay the transaction fee to update the product details...")
-            await registerProduct(e);
+        const serial = serialNumber.trim();
+        if (!serial || !name.trim() || !brand.trim()) {
+            return alert("Serial Number, Name, and Brand are required");
         }
+        if (!currentAccount) return alert("Connect MetaMask first");
+        if (balance < QR_COST) return alert(`Insufficient Demo Credits (need ${QR_COST}). Click Buy 10 Demo Credits first.`);
+        if (!(await checkUnique())) return alert("Serial already registered");
 
-        // setIsUnique(true);
-    }
+        const nowUnix = manuDate ? Number(manuDate) : dayjs().unix();
+        const days = Math.max(1, Number(timeInDays) || 365);
+        const expiryUnix = nowUnix + days * 86400;
+
+        setLoading("Spending credits & generating QR...");
+        setChainNote("");
+        let spendReceipt;
+        try {
+            spendReceipt = await spend(QR_COST);
+            const uploadedImage = await uploadImage(image);
+
+            let txHash = null;
+            if (ONCHAIN) {
+                try {
+                    const { ethereum } = window;
+                    if (!ethereum) throw new Error("MetaMask not found");
+                    setLoading("Confirm on-chain transaction in MetaMask...");
+                    const provider = new ethers.providers.Web3Provider(ethereum);
+                    const signer = provider.getSigner();
+                    const c = new ethers.Contract(CONTRACT_ADDRESS, contractABI, signer);
+                    const tx = await c.registerProduct(
+                        name.trim(),
+                        brand.trim(),
+                        serial,
+                        (description || "").replace(/,/g, ";"),
+                        uploadedImage || "",
+                        manuName || auth.user || "Manufacturer",
+                        manuLocation || "",
+                        expiryUnix.toString()
+                    );
+                    setLoading("Mining (Register Product) ...");
+                    txHash = (await tx.wait()).transactionHash;
+                } catch (err) {
+                    console.warn("on-chain failed, DB-only mode", err);
+                    setChainNote("Registered off-chain (demo mode). On-chain tx pending.");
+                }
+            } else {
+                setChainNote("Registered off-chain (demo mode).");
+            }
+
+            const { data } = await api.post('/qr/generate', {
+                serial,
+                name: name.trim(),
+                brand: brand.trim(),
+                description,
+                image: uploadedImage,
+                manufacturer: manuName || auth.user || "Manufacturer",
+                location: manuLocation || "",
+                manufacturedAt: nowUnix,
+                expiryAt: expiryUnix,
+                txHash,
+                wallet: currentAccount,
+                spendReceipt,
+            });
+
+            setQrData(data.qrData);
+            setQrPng(data.png);
+            setLoading(txHash || "QR generated successfully!");
+        } catch (err) {
+            if (spendReceipt) {
+                await refund(spendReceipt).catch(() => {});
+            }
+            setLoading("");
+            alert(err.response?.data?.error || err.message);
+        }
+    };
 
     return (
         <Box sx={{
@@ -406,6 +467,34 @@ const AddProduct = () => {
                     }}
                 >
                     Add Product</Typography>
+                <div style={{ padding: 12, border: "1px solid #9ab", borderRadius: 8, marginBottom: 16, backgroundColor: "#f4f8ff" }}>
+                    <b>Wallet:</b> {currentAccount ? `${currentAccount.slice(0, 6)}...${currentAccount.slice(-4)}` : "not connected"}
+                    {!currentAccount && (
+                        <Button size="small" variant="text" onClick={connectMetaMask} sx={{ ml: 1 }}>
+                            Connect MetaMask
+                        </Button>
+                    )}
+                    <br />
+                    <b>Demo Credits:</b> {balance} <small>(cost: {QR_COST}/QR, simulated)</small>
+                    <br />
+                    <Button
+                        type="button"
+                        variant="outlined"
+                        size="small"
+                        disabled={!currentAccount || busy}
+                        sx={{ mt: 1 }}
+                        onClick={async () => {
+                            try {
+                                const r = await buy(10);
+                                alert("Purchased 10 Demo Credits\nReceipt: " + r.slice(0, 16) + "...");
+                            } catch (err) {
+                                alert(err.response?.data?.error || err.message);
+                            }
+                        }}
+                    >
+                        Buy 10 Demo Credits
+                    </Button>
+                </div>
                 <form onSubmit={handleSubmit}>
                     <TextField
                         fullWidth
@@ -455,6 +544,18 @@ const AddProduct = () => {
                         value={description}
                     />
 
+                    <TextField
+                        fullWidth
+                        id="outlined-expiry"
+                        margin="normal"
+                        label="Expiry (days)"
+                        type="number"
+                        variant="outlined"
+                        onChange={(e) => setTimeInDays(e.target.value)}
+                        value={timeInDays}
+                        inputProps={{ min: 1 }}
+                    />
+
 
                     <Button
                         variant="outlined"
@@ -478,8 +579,19 @@ const AddProduct = () => {
                         <QRCode
                             value={qrData}
                             id="QRCode" />
-
                     </div> : null}
+
+                    {qrPng && !qrData && (
+                        <div style={{ display: 'flex', justifyContent: 'center', marginTop: '3%' }}>
+                            <img src={qrPng} alt="Product QR" />
+                        </div>
+                    )}
+
+                    {chainNote && (
+                        <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", mt: 1 }}>
+                            {chainNote}
+                        </Typography>
+                    )}
 
                     {qrData !== "" ? <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', marginTop: '3%' }}>
                         <Button
@@ -523,12 +635,16 @@ const AddProduct = () => {
                                 >
                                     {
                                         loading.length === 66 ? (
-                                            <Link href={`${explorerBaseUrl}${loading}`}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                            >
-                                                See the Transaction on Block Explorer
-                                            </Link>
+                                            explorerBaseUrl ? (
+                                                <Link href={`${explorerBaseUrl}${loading}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                >
+                                                    See the Transaction on Block Explorer
+                                                </Link>
+                                            ) : (
+                                                `Transaction mined: ${loading.slice(0, 14)}... (local chain)`
+                                            )
                                         ) : loading
                                     }
                                 </Typography>

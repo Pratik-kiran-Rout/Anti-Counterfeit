@@ -60,14 +60,14 @@ export default function Login() {
         } catch (err) {
             if (!err?.response) {
                 setErrMsg('Server is down. Please try again later.');
-            } else if (err.response?.status === 400) {
+            } else if (err.response?.status === 400 || err.response?.status === 404) {
                 setErrMsg('Invalid username or password.');
             } else if (err.response?.status === 401) {
                 setErrMsg('Unauthorized access.');
             } else {
                 setErrMsg('Login Failed. Please try again later.');
             }
-            errRef.current.focus();
+            errRef.current?.focus();
         }
     };
 
