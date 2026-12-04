@@ -116,7 +116,13 @@ const AddProduct = () => {
     }, []);
 
     useEffect(() => {
-        Geocode.setApiKey('AIzaSyB5MSbxR9Vuj1pPeGvexGvQ3wUel4znfYY')
+        if (!manuLatitude || !manuLongtitude) return;
+        const geocodeKey = process.env.REACT_APP_GEOCODE_API_KEY || '';
+        if (!geocodeKey) {
+            setManuLocation(`${Number(manuLatitude).toFixed(4)}; ${Number(manuLongtitude).toFixed(4)}`);
+            return;
+        }
+        Geocode.setApiKey(geocodeKey);
 
         Geocode.fromLatLng(manuLatitude, manuLongtitude).then(
             (response) => {
@@ -216,12 +222,15 @@ const AddProduct = () => {
         formData.append('file', imageFile);
 
         try {
+            const pinataKey = process.env.REACT_APP_PINATA_API_KEY || '';
+            const pinataSecret = process.env.REACT_APP_PINATA_API_SECRET || '';
+            if (!pinataKey || !pinataSecret) return null;
             const resFile = await axios.post('https://api.pinata.cloud/pinning/pinFileToIPFS', formData, {
                 maxRedirects: 0,
                 headers: {
                     'Content-Type': 'multipart/form-data',
-                    pinata_api_key: '',
-                    pinata_secret_api_key: ''
+                    pinata_api_key: pinataKey,
+                    pinata_secret_api_key: pinataSecret
                 }
             });
             return `https://aquamarine-accessible-takin-121.mypinata.cloud/ipfs/${resFile.data.IpfsHash}`;
@@ -239,8 +248,9 @@ const AddProduct = () => {
         const formData = new FormData();
         formData.append('file', jsonBlob, 'metadata.json');
 
-        const API_KEY = 'fa2b19b73212285f0b63';
-        const API_SECRET = '3eb7e681c6a2bf3ce1f032102cae6842a0a77dccde1afdc198dc375b3993e393';
+        const API_KEY = process.env.REACT_APP_PINATA_API_KEY || '';
+        const API_SECRET = process.env.REACT_APP_PINATA_API_SECRET || '';
+        if (!API_KEY || !API_SECRET) return null;
 
         const url = `https://api.pinata.cloud/pinning/pinFileToIPFS`;
 
@@ -364,7 +374,7 @@ const AddProduct = () => {
             return alert("Serial Number, Name, and Brand are required");
         }
         if (!currentAccount) return alert("Connect MetaMask first");
-        if (balance < QR_COST) return alert(`Insufficient Demo Credits (need ${QR_COST}). Click Buy 10 Demo Credits first.`);
+        if (balance < QR_COST) return alert(`Insufficient AuthCoin (ATC) (need ${QR_COST} ATC). Click Buy 10 ATC first.`);
         if (!(await checkUnique())) return alert("Serial already registered");
 
         const nowUnix = manuDate ? Number(manuDate) : dayjs().unix();
@@ -400,11 +410,11 @@ const AddProduct = () => {
                     setLoading("Mining (Register Product) ...");
                     txHash = (await tx.wait()).transactionHash;
                 } catch (err) {
-                    console.warn("on-chain failed, DB-only mode", err);
-                    setChainNote("Registered off-chain (demo mode). On-chain tx pending.");
+                    console.warn("on-chain failed, off-chain ledger mode", err);
+                    setChainNote("Registered off-chain (local ledger). On-chain tx pending.");
                 }
             } else {
-                setChainNote("Registered off-chain (demo mode).");
+                setChainNote("Registered off-chain (local ledger).");
             }
 
             const { data } = await api.post('/qr/generate', {
@@ -475,7 +485,7 @@ const AddProduct = () => {
                         </Button>
                     )}
                     <br />
-                    <b>Demo Credits:</b> {balance} <small>(cost: {QR_COST}/QR, simulated)</small>
+                    <b>AuthCoin (ATC):</b> {balance} ATC <small>(cost: {QR_COST} ATC/QR, simulated)</small>
                     <br />
                     <Button
                         type="button"
@@ -486,13 +496,13 @@ const AddProduct = () => {
                         onClick={async () => {
                             try {
                                 const r = await buy(10);
-                                alert("Purchased 10 Demo Credits\nReceipt: " + r.slice(0, 16) + "...");
+                                alert("Purchased 10 AuthCoin (ATC)\nReceipt: " + r.slice(0, 16) + "...");
                             } catch (err) {
                                 alert(err.response?.data?.error || err.message);
                             }
                         }}
                     >
-                        Buy 10 Demo Credits
+                        Buy 10 ATC
                     </Button>
                 </div>
                 <form onSubmit={handleSubmit}>

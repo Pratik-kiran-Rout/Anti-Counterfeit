@@ -67,8 +67,8 @@ module.exports = function (pool) {
       if (!ADDR.test(wallet) || !(amount > 0 && amount <= 100)) {
         return res.status(400).json({ error: "bad input" });
       }
-      const receipt = await withTx((c) => addEntry(c, wallet, "BUY", amount, "demo purchase"));
-      res.json({ ok: true, receipt, label: "Demo Credits (simulated)" });
+      const receipt = await withTx((c) => addEntry(c, wallet, "BUY", amount, "ATC top-up"));
+      res.json({ ok: true, receipt, label: "AuthCoin (ATC) (simulated)" });
     } catch (e) {
       res.status(500).json({ error: e.message });
     }

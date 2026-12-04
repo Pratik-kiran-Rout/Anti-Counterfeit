@@ -177,7 +177,7 @@ export default function ProductPassport() {
               <p>Registration tx: {chain.registerTx.slice(0, 14)}... (local chain)</p>
             )
           ) : (
-            <p>Registered off-chain (demo mode)</p>
+            <p>Registered off-chain (local ledger)</p>
           )}
           <p>Scans: {scans.count}</p>
         </section>

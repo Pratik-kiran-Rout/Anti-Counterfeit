@@ -1,5 +1,33 @@
 # Anti-Counterfeit Product Identification System Using Blockchain
 
+## Quick Start (Docker — 3 Commands)
+
+Requires only **Docker Desktop**. `docker/.env` is pre-configured for the built-in local Hardhat chain (`0x5FbDB2315678afecb367f032d93F642f64180aa3`):
+
+```bash
+git clone <repo-url>
+cd <repo>
+docker compose -f docker/docker-compose.yml --profile local-chain up -d --build
+```
+
+Open `http://localhost:3000`. *(First build takes a few minutes.)*
+
+Or with pre-built Docker Hub images (zero build):
+```bash
+docker compose -f docker/docker-compose.hub.yml --profile local-chain up -d
+```
+
+### One-Time MetaMask Setup (1 Minute)
+1. **Add network**: RPC URL `http://127.0.0.1:8545`, Chain ID `31337`, Currency Symbol `ETH`.
+2. **Import account**: Private key `0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80` (Hardhat account #0 with 10,000 test ETH—no funding command needed).
+   > **Warning:** Never send real money to this address; it is a well-known public test key.
+3. **Camera**: Click **Allow** when your browser asks on `/scanner` (or upload a downloaded QR PNG directly).
+
+**Default Logins (`http://localhost:3000/login`)**: `admin/admin`, `manu/manu`, `supp/supp`, `retailer/retailer` (consumers use `/scanner` & `/passport` with no login).
+Verify everything with `bash verify.sh` (Git Bash on Windows). See [docker/README_DOCKER.md](docker/README_DOCKER.md) for full details.
+
+---
+
 The Anti-Counterfeit Product Identification System Using Blockchain is an innovative solution that uses blockchain technology to combat counterfeit products in various industries. It uses QR codes, smart contracts, and the Ethereum network to provide a secure and transparent platform for tracking and verifying product authenticity. The system is significant in addressing global supply chain issues by reducing the prevalence of counterfeit goods and enhancing transparency and trust. 
 
 ## Live Demo
@@ -47,7 +75,11 @@ This system is significant in solving global supply chain issues as it provides 
 - **Web Interface**: The system uses a web interface powered by React to allow users to interact with the system and view the product information and history.
 
 ## Project Setup
-To get started with this project, 
+
+See the [Quick Start (Docker — 3 Commands)](#quick-start-docker--3-commands) above or [docker/README_DOCKER.md](docker/README_DOCKER.md) for full Docker and Docker Hub instructions.
+
+### Manual Local Setup
+To get started without Docker,
 1. Clone the repository.
 2. In `identeefi-postgres-database`, import the csv files to your own postgres database.
 3. In `identeefi-backend-node`,run `npm i ` and then run `npm start` to install the dependencies and change the postgres credentials to your postgres crediantials and run `node postgres.js` to start the backend execution.

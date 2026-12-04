@@ -97,7 +97,13 @@ const UpdateProductDetails = () => {
 
 
     useEffect(() => {
-        Geocode.setApiKey('AIzaSyB5MSbxR9Vuj1pPeGvexGvQ3wUel4znfYY')
+        if (!currLatitude || !currLongtitude) return;
+        const geocodeKey = process.env.REACT_APP_GEOCODE_API_KEY || '';
+        if (!geocodeKey) {
+            setCurrLocation(`${Number(currLatitude).toFixed(4)}; ${Number(currLongtitude).toFixed(4)}`);
+            return;
+        }
+        Geocode.setApiKey(geocodeKey);
 
         Geocode.fromLatLng(currLatitude, currLongtitude).then(
             (response) => {

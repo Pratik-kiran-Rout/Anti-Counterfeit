@@ -62,10 +62,10 @@ export default function AdminLedger() {
         }}
       >
         <Typography variant="h4" sx={{ fontFamily: "Gambetta", fontWeight: "bold", mb: 2 }}>
-          Credit Ledger (Demo)
+          AuthCoin (ATC) Ledger
         </Typography>
         <p>
-          Bought: <b>{tot.bought || 0}</b> | Spent: <b>{tot.spent || 0}</b>
+          Bought: <b>{tot.bought || 0} ATC</b> | Spent: <b>{tot.spent || 0} ATC</b>
         </p>
         <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
           <Button variant="contained" onClick={verify}>
@@ -90,7 +90,7 @@ export default function AdminLedger() {
               <th>ID</th>
               <th>Wallet</th>
               <th>Type</th>
-              <th>Amount</th>
+              <th>Amount (ATC)</th>
               <th>Note</th>
               <th>Hash</th>
               <th>Time</th>

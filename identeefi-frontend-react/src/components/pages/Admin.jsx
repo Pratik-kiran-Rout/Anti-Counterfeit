@@ -22,7 +22,7 @@ const Admin = () => {
                 <h1>ADMIN</h1>
                 <LinkButton to="/add-account" className="btns" buttonStyle='btn--long' buttonSize='btn--large'>Add Account</LinkButton>
                 <LinkButton to="/manage-account" className="btns" buttonStyle='btn--long' buttonSize='btn--large'>Manage Accounts</LinkButton>
-                <LinkButton to="/admin-ledger" className="btns" buttonStyle='btn--long' buttonSize='btn--large'>Credit Ledger</LinkButton>
+                <LinkButton to="/admin-ledger" className="btns" buttonStyle='btn--long' buttonSize='btn--large'>AuthCoin (ATC) Ledger</LinkButton>
 
             </div>
         </div>
